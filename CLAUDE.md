@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a FastAPI-based web service that provides a redirecting API for Microsoft Bing daily wallpapers. The service fetches Bing wallpaper information and redirects to the actual image URLs, with Redis caching for performance.
 
+## Important Instructions
+- **ALWAYS use `pip3` instead of `pip` for all package management operations**
+- Ensure virtual environment is activated before installing packages
+
 ## Common Commands
 
 ### Development Setup
@@ -16,7 +20,7 @@ python3 -m venv venv
 # Activate virtual environment
 source venv/bin/activate
 
-# Install dependencies
+# Install dependencies (ALWAYS use pip3, not pip)
 pip3 install -r requirements.txt
 
 # Generate requirements (after adding new dependencies)
