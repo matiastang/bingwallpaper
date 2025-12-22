@@ -452,7 +452,7 @@ APP_VERSION=v1.0.3
 APP_DEBUG=true
 
 # Redis配置
-REDIS_URL=redis://:@127.0.0.1:6379
+REDIS_URL=redis://:@127.0.0.1:6379/0
 REDIS_KEY_PREFIX=mt:bingwallpaper:
 ```
 
@@ -467,7 +467,7 @@ APP_VERSION=v1.0.3
 APP_DEBUG=false
 
 # Redis配置
-REDIS_URL=redis://:password@redis-server:6379
+REDIS_URL=redis://:password@redis-server:6379/0
 REDIS_KEY_PREFIX=mt:bingwallpaper:
 ```
 
@@ -965,7 +965,7 @@ daemon = False
 
 **Dockerfile优化：**
 ```dockerfile
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 # 设置工作目录
 WORKDIR /app

@@ -30,8 +30,8 @@ def getAppConfig() -> AppConfigSettings:
     if runEnv != '' and runEnv != 'local':
         # 当是其他环境时，如测试环境: 加载 .env.test 正式环境: 加载.env.prod
         envFile = runEnv if runEnv.startswith('.env') else f".env.{runEnv}"
-    # 加载配置(默认情况下，load_dotenv不回重载已有的环境变量)
-    load_dotenv(envFile, override=True)
+    # 加载配置（不覆盖已有环境变量，确保外部环境优先生效）
+    load_dotenv(envFile, override=False)
     # 实例化配置模型
     return AppConfigSettings()
 
@@ -42,25 +42,31 @@ def parseCliArgument():
     if "uvicorn" in sys.argv[0]:
         # 使用uvicorn启动时，命令行参数只能按照uvicorn的文档来，不能传自定义参数，否则报错
         parser = argparse.ArgumentParser(description="命令行参数")
-        parser.add_argument("--env-file", type=str, default="local", help="运行环境")
+        parser.add_argument("--env-file", type=str, default=None, help="运行环境")
         # 解析命令行参数
         # args = parser.parse_args()
         # 上面的获取参数的方式，会将gunicorn的启动参数当做输入参数，报如下错误
         # gunicorn: error: unrecognized arguments: -w 4 - k uvicorn.workers.UvicornWorker main: server
         args, unknow = parser.parse_known_args()
         # 设置环境变量
-        os.environ["APP_ENV"] = args.env_file
+        if args.env_file:
+            os.environ["APP_ENV"] = args.env_file
+        elif not os.environ.get("APP_ENV"):
+            os.environ["APP_ENV"] = "local"
         return
     # 使用 argparse 定义命令行参数
     parser = argparse.ArgumentParser(description="命令行参数")
-    parser.add_argument("--env", type=str, default="local", help="运行环境")
+    parser.add_argument("--env", type=str, default=None, help="运行环境")
     # 解析命令行参数
     # args = parser.parse_args()
     # 上面的获取参数的方式，会将gunicorn的启动参数当做输入参数，报如下错误
     # gunicorn: error: unrecognized arguments: -w 4 - k uvicorn.workers.UvicornWorker main: server
     args, unknow = parser.parse_known_args()
     # 设置环境变量
-    os.environ["APP_ENV"] = args.env
+    if args.env:
+        os.environ["APP_ENV"] = args.env
+    elif not os.environ.get("APP_ENV"):
+        os.environ["APP_ENV"] = "local"
 
 
 # 创建配置实例

@@ -1,0 +1,45 @@
+services:
+  bingwallpaper:
+    # 主服务
+    container_name: bingwallpaper
+    # 镜像名与版本号与环境变量 APP_VERSION 保持一致
+    image: "bingwallpaper:${APP_VERSION}"
+    build:
+      context: .
+    # 端口映射：宿主机 8000 -> 容器 80
+    ports:
+      - "8000:80"
+    # 运行时环境变量（Redis 连接到已部署实例）
+    environment:
+      APP_ENV: docker
+      APP_NAME: MT_BINGWALLPAPER
+      APP_PORT: "80"
+      APP_HOST: 0.0.0.0
+      APP_VERSION: ${APP_VERSION}
+      APP_DEBUG: "true"
+      # 使用已部署的 local-redis 服务（位于 redis-network）
+      REDIS_URL: redis://:@local-redis:6379/0
+      # Redis key 前缀
+      REDIS_KEY_PREFIX: "mt:bingwallpaper:"
+    # 持久化日志，避免容器重建后丢失（沿用原数据卷名称）
+    volumes:
+      - redis_data:/code/logs
+    # 加入自定义网络，方便其他容器通过服务名访问
+    networks:
+      - bingwallpaper_network
+      - redis-network
+    command: ["uvicorn", "main:server", "--host", "0.0.0.0", "--port", "80"]
+
+networks:
+  bingwallpaper_network:
+    # 固定网络名，便于其他容器加入并访问
+    name: bingwallpaper-network
+    driver: bridge
+  redis-network:
+    # 复用已有的 redis 网络（连接 local_redis）
+    external: true
+    name: redis-network
+
+volumes:
+  # 保留原有数据卷
+  redis_data:
