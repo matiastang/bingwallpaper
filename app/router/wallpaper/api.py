@@ -45,7 +45,7 @@ async def get_bing_wallpaper(idx: int = 0, num: int = 1):
     url = 'https://cn.bing.com/HPImageArchive.aspx'
 
     # 请求头
-    params = {
+    params: dict[str, str | int] = {
         'format': 'js',
         'idx': idx,
         'n': num,
@@ -61,7 +61,7 @@ async def get_bing_wallpaper(idx: int = 0, num: int = 1):
 
 
 @router.get('/last')
-async def get_bing_wallpaper_last() -> HttpResponse:
+async def get_bing_wallpaper_last() -> RedirectResponse | HttpResponse:
     """ 获取bing的最新一张壁纸 """
 
     info = await redis_util.get_cache(WALLPAPER_BING_REDIS_KEY)
@@ -97,7 +97,7 @@ async def get_bing_wallpaper_last() -> HttpResponse:
 
 
 @router.get('/random/{n}')
-async def get_bing_wallpaper_random(n: int) -> HttpResponse:
+async def get_bing_wallpaper_random(n: int) -> RedirectResponse | HttpResponse:
     """ 随机获取最近n张壁纸中的一张 """
 
     if n <= 0:

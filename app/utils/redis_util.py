@@ -7,7 +7,6 @@ FilePath: /bingwallpaper/app/utils/redis_util.py
 Description: Redis工具函数
 '''
 import json
-from datetime import timedelta
 
 from loguru import logger
 
@@ -22,21 +21,23 @@ REDIS_KEY_PREFIX = appSettings.redis_key_prefix
 server = get_app_server()
 
 
-async def set_cache(key: str, value: RedisValue, ex: timedelta = None) -> bool:
+async def set_cache(key: str, value: RedisValue, ex: int | None = None) -> bool | None:
     """缓存到redis
 
     Args:
         key (str): 缓存key
-        value (_type_): 缓存value
-        request (Request): 请求
-        ex (timedelta, optional): 缓存时间. Defaults to None.
+        value (RedisValue): 缓存value
+        ex (int | None, optional): 缓存时间（秒）. Defaults to None.
 
     Returns:
-        bool: 是否成功
+        bool | None: 是否成功
     """
 
     if not all((key, value)):
         return False
+
+    redis = server.redis
+    assert redis is not None
 
     params = {
         'name': REDIS_KEY_PREFIX + key,
@@ -46,37 +47,39 @@ async def set_cache(key: str, value: RedisValue, ex: timedelta = None) -> bool:
         params['ex'] = ex
 
     if isinstance(value, int | float | str):
-        return await server.redis.set(**params)
+        return await redis.set(**params)
     else:
         try:
             params['value'] = json.dumps(value)
-            return await server.redis.set(**params)
+            return await redis.set(**params)
         except json.JSONDecodeError:
             logger.warning(f'缓存Redis失败，key: {key} value: {value}')
             return False
 
 
-async def get_cache(key: str) -> str:
+async def get_cache(key: str) -> str | None:
     """获取redis缓存
 
     Args:
         key (str): 缓存key
-        request (Request): 请求
 
     Returns:
-        str: 缓存值
+        str | None: 缓存值（key 不存在时为 None）
     """
-    return await server.redis.get(REDIS_KEY_PREFIX + key)
+    redis = server.redis
+    assert redis is not None
+    return await redis.get(REDIS_KEY_PREFIX + key)
 
 
-async def del_cache(key: str) -> str:
+async def del_cache(key: str) -> int:
     """删除redis缓存
 
     Args:
         key (str): 缓存key
-        request (Request): 请求
 
     Returns:
-        str: _description_
+        int: 被删除的键数量
     """
-    return await server.redis.delete(REDIS_KEY_PREFIX + key)
+    redis = server.redis
+    assert redis is not None
+    return await redis.delete(REDIS_KEY_PREFIX + key)

@@ -19,10 +19,10 @@ from .validation_error import validationExceptionHandler
 def registerCustomErrorHandle(server: FastAPI):
     """ 统一注册自定义错误处理器 """
     # 注册参数验证错误,并覆盖模式RequestValidationError
-    server.add_exception_handler(RequestValidationError, validationExceptionHandler)
+    server.add_exception_handler(RequestValidationError, validationExceptionHandler)  # type: ignore[arg-type]
     # 注册pydantic类型校验错误(ValidationError)的处理函数
-    server.add_exception_handler(ValidationError, validationExceptionHandler)
+    server.add_exception_handler(ValidationError, validationExceptionHandler)  # type: ignore[arg-type]
     # 错误处理StarletteHTTPException
-    server.add_exception_handler(StarletteHTTPException, httpExceptionHandler)
+    server.add_exception_handler(StarletteHTTPException, httpExceptionHandler)  # type: ignore[arg-type]
     # 自定义全局系统错误
     server.add_exception_handler(Exception, appExceptionHandler)

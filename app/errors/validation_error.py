@@ -49,8 +49,11 @@ def translate(fieldName: str, errType: str, limitDict: dict) -> str:
             return v
 
     limitValList = limitDict.values()
+    template = validateChineseDict.get(errType)
+    if template is None:
+        return ""
     try:
-        return validateChineseDict.get(errType).format(fieldName, *limitValList)
+        return template.format(fieldName, *limitValList)
     except Exception as e:
         logger.error(e)
         return ""
