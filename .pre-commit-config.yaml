@@ -19,7 +19,7 @@ repos:
     hooks:
       - id: auto-requirements
         name: auto requirements
-        entry: /bin/zsh ./hooks/auto-requirements.sh
+        entry: python hooks/auto-requirements.py
         language: system
         pass_filenames: false
         always_run: true

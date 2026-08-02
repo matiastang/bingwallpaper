@@ -1,0 +1,41 @@
+# 默认: 自动识别文本文件并统一使用 LF 换行符
+* text=auto eol=lf
+
+# 源码与配置文件(跨平台一致使用 LF)
+*.py   text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.cfg  text eol=lf
+*.ini  text eol=lf
+*.txt  text eol=lf
+*.md   text eol=lf
+
+# 在 Linux/Docker 环境运行的脚本,必须使用 LF(避免 \r 导致解析失败)
+*.sh       text eol=lf
+Dockerfile text eol=lf
+*.env      text eol=lf
+
+# Windows 专用脚本使用 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 工具与元数据文件
+.gitattributes   text eol=lf
+.gitignore       text eol=lf
+.flake8          text eol=lf
+requirements.txt text eol=lf
+LICENSE          text eol=lf
+
+# 二进制文件(不进行换行符转换,避免误判合并)
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.svg  text eol=lf
+*.zip  binary
+*.gz   binary
