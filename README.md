@@ -14,46 +14,30 @@
 
 ## 环境
 
-我们需要使用`Python`自带的`venv`创建虚拟环境，所以希望使用`python3.12+`的版本，当前这个项目比较简单，对版本没有太高的要求。
+本项目使用 [`uv`](https://docs.astral.sh/uv/) 管理依赖与虚拟环境，需要 `python3.12+`。当前项目比较简单，对版本没有太高的要求。
 ```sh
-$ python3 --version
+$ python --version
 Python 3.12.8
 ```
 
-## 虚拟环境
+安装 `uv`（如尚未安装）：参考 [官方文档](https://docs.astral.sh/uv/getting-started/installation/)。
 
-### 使用`venv`创建虚拟环境
+## 依赖管理（uv）
 
-创建虚拟环境
+创建虚拟环境（`.venv`）并安装全部依赖（含开发工具），同时生成锁文件 `uv.lock`：
 ```sh
-$ python3 -m venv venv
+$ uv sync
 ```
 
-进入虚拟环境
+增删依赖（会同步更新 `pyproject.toml` 与 `uv.lock`）：
 ```sh
-$ source venv/bin/activate
-(venv) root@iZ7xvfrafhk3mj9ma5nn6lZ:~#
+$ uv add <package>          # 运行依赖
+$ uv add --dev <package>    # 开发工具（不会进入生产镜像）
 ```
 
-退出虚拟环境
-```sh
-$ deactivate
-```
+`requirements.txt` 由 `git` 提交钩子 `hooks/auto-requirements.py` 从 `uv.lock` 自动导出（`uv export --no-dev`），**无需手动维护**，专供 `Docker` / 生产路径使用。依赖真相来源是 `pyproject.toml` + `uv.lock`。
 
-## 安装依赖
-
-安装`requirements.txt`依赖
-```sh
-$ pip3 install -r requirements.txt
-```
-
-生成依赖
-```sh
-$ pip3 freeze > requirements.txt
-```
-这里建议使用脚本并结合`git hooks`自动生成依赖。具体方法可以参考：[`Pythone项目如何优雅的生成依赖文件`](https://matiastang.github.io/article/yukb34ys.html)
-
-**注意** 建议创建虚拟环境导入依赖
+**注意** `gunicorn` 仅在类 `Unix` 环境可用（`Windows` 下不会安装），生产多进程启动时按需使用。
 
 ## 依赖说明
 
@@ -115,10 +99,9 @@ INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 ```
 
-**注意** 直接启动，需要注意`python`的地址。
+**注意** 直接启动时，可确认 `python` 来自虚拟环境 `.venv`：
 ```sh
-$ which python3    
-/Users/matias/matias/MT/MTGithub/bingwallpaper/venv/bin/python3
+$ uv run python -c "import sys; print(sys.executable)"
 ```
 
 ### `uvicorn`启动
@@ -333,21 +316,12 @@ $ ^C
 
 ### 云服务器部署
 
-创建虚拟环境
+安装依赖（`uv` 会自动创建虚拟环境 `.venv` 并生成 `uv.lock`）
 ```sh
-$ python3 -m venv venv
+$ uv sync
 ```
 
-进入虚拟环境
-```sh
-$ source venv/bin/activate
-(venv) root@iZ7xvfrafhk3mj9ma5nn6lZ:~#
-```
-
-安装`requirements.txt`依赖
-```sh
-$ pip3 install -r requirements.txt
-```
+> 若服务器尚未安装 `uv`：`curl -LsSf https://astral.sh/uv/install.sh | sh`
 
 确认端口是否被占用
 ```sh
@@ -386,11 +360,6 @@ root     2639992 2638464  0 17:37 pts/0    00:00:00 grep --color=auto uvicorn
 ```sh
 $ ps -ef | grep uvicorn | grep -v grep | awk '{print $2}'
 2639974
-```
-
-退出虚拟环境
-```sh
-$ deactivate
 ```
 
 ### `Docker`镜像

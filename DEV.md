@@ -105,7 +105,7 @@ bingwallpaper/
 │       ├── redis_util.py            # Redis操作工具
 │       └── time_util.py             # 时间处理工具
 ├── hooks/                            # Git钩子脚本
-│   └── auto-requirements.sh         # 自动更新依赖脚本
+│   └── auto-requirements.py         # 自动更新依赖脚本
 ├── logs/                             # 日志文件目录
 ├── main.py                           # 应用入口文件
 ├── requirements.txt                  # Python依赖文件
@@ -409,35 +409,22 @@ class BingWallpaperImage(BaseModel):
 ### 环境配置
 
 #### 1. 系统要求
-- Python 3.8+
+- Python 3.12+
 - Redis 5.0+
 - Git (用于代码版本控制)
 
 #### 2. 依赖安装
 
-**创建虚拟环境：**
+**安装依赖（uv）：**
 ```bash
-# 创建虚拟环境
-python3 -m venv venv
+# 创建虚拟环境 .venv 并安装全部依赖（含开发工具），生成 uv.lock
+uv sync
 
-# 激活虚拟环境
-# macOS/Linux:
-source venv/bin/activate
-# Windows:
-# venv\Scripts\activate
+# 初始化 pre-commit 钩子（pre-commit 已包含在 dev 依赖中）
+uv run pre-commit install
 ```
 
-**安装依赖：**
-```bash
-# 安装项目依赖
-pip3 install -r requirements.txt
-
-# 安装开发工具
-pip3 install pre-commit
-
-# 初始化pre-commit钩子
-pre-commit install
-```
+> 增删依赖：`uv add <包>`（运行依赖）、`uv add --dev <包>`（开发工具）。`requirements.txt` 由提交钩子 `hooks/auto-requirements.py` 从 `uv.lock` 自动导出，无需手动维护。
 
 #### 3. 环境变量配置
 
@@ -780,7 +767,7 @@ def build_wallpaper_url(url_base: str, resolution: str = "1920x1080") -> str:
 
 1. 安装测试依赖：
 ```bash
-pip3 install pytest pytest-asyncio httpx
+uv add --dev pytest pytest-asyncio httpx
 ```
 
 2. 创建测试配置：
@@ -893,7 +880,7 @@ class WallpaperAPIUser(HttpUser):
 **运行性能测试：**
 ```bash
 # 安装locust
-pip3 install locust
+uv add --dev locust
 
 # 运行测试
 cd tests/performance
@@ -1094,8 +1081,8 @@ Type=notify
 User=www-data
 Group=www-data
 WorkingDirectory=/opt/bingwallpaper
-Environment=PATH=/opt/bingwallpaper/venv/bin
-ExecStart=/opt/bingwallpaper/venv/bin/gunicorn -c gunicorn_config.py main:server
+Environment=PATH=/opt/bingwallpaper/.venv/bin
+ExecStart=/opt/bingwallpaper/.venv/bin/gunicorn -c gunicorn_config.py main:server
 ExecReload=/bin/kill -s HUP $MAINPID
 KillMode=mixed
 TimeoutStopSec=5
@@ -1312,7 +1299,7 @@ ps aux --sort=-%mem | head
 redis-cli info memory
 
 # 3. 使用内存分析工具
-pip install memory-profiler
+uvx memory-profiler
 python -m memory_profiler main.py
 ```
 
@@ -1579,11 +1566,11 @@ groups:
 #### 3. 依赖安全
 ```bash
 # 定期检查依赖漏洞
-pip install safety
+uvx safety
 safety check
 
 # 更新依赖到安全版本
-pip install --upgrade package_name
+uv lock --upgrade-package package_name
 ```
 
 ### 性能优化建议

@@ -7,68 +7,71 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This is a FastAPI-based web service that provides a redirecting API for Microsoft Bing daily wallpapers. The service fetches Bing wallpaper information and redirects to the actual image URLs, with Redis caching for performance.
 
 ## Important Instructions
-- **ALWAYS use `pip3` instead of `pip` for all package management operations**
-- Ensure virtual environment is activated before installing packages
+- **依赖管理使用 [uv](https://docs.astral.sh/uv/)**：用 `uv sync` 安装依赖、`uv add` 增删依赖，不要直接使用 `pip`/`venv`
+- `requirements.txt` 由 `hooks/auto-requirements.py` 从 `uv.lock` 自动导出（供 Docker 使用），**不要手动编辑**；依赖的真相来源是 `pyproject.toml` + `uv.lock`
 
 ## Common Commands
 
 ### Development Setup
 ```bash
-# Create virtual environment
-python3 -m venv venv
+# 安装 uv（如尚未安装）：https://docs.astral.sh/uv/getting-started/installation/
 
-# Activate virtual environment
-source venv/bin/activate
+# 创建虚拟环境（.venv）并安装全部依赖（含 dev 工具），生成 uv.lock
+uv sync
 
-# Install dependencies (ALWAYS use pip3, not pip)
-pip3 install -r requirements.txt
+# 添加运行依赖
+uv add <package>
 
-# Generate requirements (after adding new dependencies)
-pip3 freeze > requirements.txt
+# 添加开发工具（进入 dev group，不会进入生产镜像）
+uv add --dev <package>
+
+# requirements.txt 由 pre-commit 钩子自动从 uv.lock 导出（uv export --no-dev），无需手动生成
 ```
 
 ### Running the Service
 
+> 以下命令通过 `uv run` 在项目虚拟环境 `.venv` 中执行，无需手动激活环境。
+
 **Python direct startup:**
 ```bash
 # Local environment (uses .env)
-python3 main.py
+uv run python main.py
 
 # Production environment (uses .env.prod)
-python3 main.py --env=prod
+uv run python main.py --env=prod
 ```
 
 **Uvicorn startup:**
 ```bash
 # Development with auto-reload
-uvicorn main:server --reload
+uv run uvicorn main:server --reload
 
 # Production with specific env file
-uvicorn main:server --port 8000 --env-file .env.prod
+uv run uvicorn main:server --port 8000 --env-file .env.prod
 ```
 
-**Gunicorn startup:**
+**Gunicorn startup** (Unix/production only — gunicorn is not installed on Windows):
 ```bash
 # Using parameters
-gunicorn -w 2 -b 127.0.0.1:8000 -k uvicorn.workers.UvicornWorker main:server
+uv run gunicorn -w 2 -b 127.0.0.1:8000 -k uvicorn.workers.UvicornWorker main:server
 
 # Using config file
-gunicorn -c gunicorn_config.py main:server
+uv run gunicorn -c gunicorn_config.py main:server
 ```
 
 ### Code Quality Tools
 ```bash
 # Sort imports
-isort .
+uv run isort .
 
 # Auto-format code
-autopep8 --max-line-length=120 --diff
+uv run autopep8 --max-line-length=120 --diff
 
 # Lint code
-flake8 --max-line-length=120
+uv run flake8 --max-line-length=120
 
 # Run pre-commit hooks
-pre-commit run --all-files
+uv run pre-commit run --all-files
 ```
 
 ## Architecture
@@ -112,16 +115,18 @@ Required environment variables:
 - `REDIS_KEY_PREFIX` - Cache key prefix
 
 ### Dependencies
-Built with FastAPI ecosystem:
+依赖由 **uv** 管理（见 `pyproject.toml` + `uv.lock`）。运行依赖：
 - **fastapi** - Web framework
 - **uvicorn** - ASGI server
-- **gunicorn** - Production WSGI server with Uvicorn workers
+- **gunicorn** - Production WSGI server with Uvicorn workers (Unix only)
 - **redis** - Caching layer
-- **pydantic** - Data validation and settings
+- **pydantic** / **pydantic-settings** - Data validation and settings
 - **loguru** - Structured logging
 - **requests** - HTTP client for Bing API
 
+开发工具（isort/autopep8/flake8/pre-commit 等）声明在 `pyproject.toml` 的 `[dependency-groups] dev` 中，不会进入生产镜像。
+
 ### Deployment
-- Supports Docker deployment (Dockerfile included)
+- Supports Docker deployment (Dockerfile included)；镜像内仍用 `pip install -r requirements.txt`，该文件由 `uv export` 自动生成
 - Gunicorn config uses CPU count * 2 + 1 workers
 - Background deployment with nohup for cloud servers
