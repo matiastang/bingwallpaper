@@ -46,11 +46,17 @@ def main() -> int:
                 "--frozen",
                 "--no-dev",
                 "--no-hashes",
-                f"--output-file={REQUIREMENTS}",
             ],
             cwd=PROJECT_ROOT,
             capture_output=True,
             check=True,
+        )
+        # 直接写 stdout（保持 LF），不传 --output-file：
+        # 否则 uv 会把绝对输出路径写进文件头部注释，导致 Windows/CI 之间产生 diff 而阻断提交
+        REQUIREMENTS.write_text(
+            result.stdout.decode("utf-8"),
+            encoding="utf-8",
+            newline="",
         )
         print("已更新 requirements.txt（via uv export）")
     except subprocess.CalledProcessError as e:

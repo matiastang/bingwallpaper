@@ -10,9 +10,18 @@ jobs:
   check:
     name: Lint & Type Check
     runs-on: ubuntu-latest
+    env:
+      # 强制 uv 使用下方 setup-python 安装的官方 CPython 3.12（含 lib2to3），
+      # 而非 uv 下载的 build-standalone（不含 lib2to3，会让 autopep8 崩溃）。
+      UV_PYTHON_PREFERENCE: only-system
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v6
