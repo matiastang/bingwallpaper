@@ -3,12 +3,6 @@ repos:
     rev: 7.0.0
     hooks:
       - id: isort
-  - repo: https://github.com/pre-commit/mirrors-autopep8
-    rev: 'v2.0.4'
-    hooks:
-      - id: autopep8
-        # autopep8 only takes one filename as argument unless the "--in-place" or "--diff" args are used
-        args: [--max-line-length=120, --diff]
   - repo: https://github.com/PyCQA/flake8
     rev: 7.3.0
     hooks:
@@ -17,6 +11,13 @@ repos:
             - --max-line-length=120
   - repo: local
     hooks:
+      # 代码格式化（替代已废弃的 autopep8：autopep8 依赖的 lib2to3 在 Python 3.13 已移除，
+      # 且 uv 下载的 build-standalone Python 不含 lib2to3，会在 CI 崩溃）
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
       - id: auto-requirements
         name: auto requirements
         entry: python hooks/auto-requirements.py

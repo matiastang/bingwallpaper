@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 12:11:24
 FilePath: /bingwallpaper/app/types/enum_types.py
 Description: 枚举
 '''
+
 from enum import Enum
 
 

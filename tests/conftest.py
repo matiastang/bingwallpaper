@@ -1,4 +1,5 @@
 """pytest 公共 fixture。"""
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 

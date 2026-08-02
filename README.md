@@ -52,9 +52,9 @@ $ uv add --dev <package>    # 开发工具（不会进入生产镜像）
 * 引入`redis`数据库
 * 引入`isort`整理头文件
 * 引入`flake8`、`hacking`、`flake8-chart`格式校验
-* 引入`autopep8`自动修复
+* 引入`ruff`自动格式化（替代已废弃的 autopep8）
 * 引入`mypy`静态类型检查（配合 `types-pytz`、`types-requests` 类型存根）
-* 引入`pre-commit`实现`git hooks`的提交审核（已 `pre-commit install`，提交时自动运行 isort/autopep8/flake8/mypy/auto-requirements）
+* 引入`pre-commit`实现`git hooks`的提交审核（已 `pre-commit install`，提交时自动运行 isort/ruff format/flake8/mypy/auto-requirements）
 * 引入`gunicorn`优化请求并发性能
 * 引入`requests`支持请求
 
@@ -189,7 +189,7 @@ $ docker build -t bingwallpaper .
 
 项目通过 GitHub Actions 自动化（配置在 `.github/workflows/`）：
 
-* **`ci.yml`**：`push` / `PR` 到 `main` 时，自动跑 `pre-commit`（isort / autopep8 / flake8 / mypy）+ `pytest`。
+* **`ci.yml`**：`push` / `PR` 到 `main` 时，自动跑 `pre-commit`（isort / ruff format / flake8 / mypy）+ `pytest`。
 * **`docker.yml`**：打 `v*` 标签（如 `v0.0.5`）时，自动构建 `linux/amd64` 镜像推送到 `GHCR`，并创建对应的 `GitHub Release`。
 
 发布镜像：

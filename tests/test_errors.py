@@ -1,4 +1,5 @@
 """异常处理器测试。"""
+
 from unittest.mock import MagicMock
 
 from starlette.exceptions import HTTPException

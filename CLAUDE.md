@@ -65,7 +65,7 @@ uv run gunicorn -c gunicorn_config.py main:server
 uv run isort .
 
 # Auto-format code
-uv run autopep8 --max-line-length=120 --diff
+uv run ruff format .
 
 # Lint code
 uv run flake8 --max-line-length=120
@@ -124,7 +124,7 @@ Required environment variables:
 - **loguru** - Structured logging
 - **requests** - HTTP client for Bing API
 
-开发工具（isort/autopep8/flake8/pre-commit 等）声明在 `pyproject.toml` 的 `[dependency-groups] dev` 中，不会进入生产镜像。
+开发工具（isort/ruff/flake8/pre-commit 等）声明在 `pyproject.toml` 的 `[dependency-groups] dev` 中，不会进入生产镜像。
 
 ### Deployment
 - Supports Docker deployment (Dockerfile included)；镜像内仍用 `pip install -r requirements.txt`，该文件由 `uv export` 自动生成

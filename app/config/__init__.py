@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 09:52:06
 FilePath: /bingwallpaper/app/config/__init__.py
 Description: config
 '''
+
 import argparse
 import os
 from functools import lru_cache
@@ -17,7 +18,7 @@ from .app_config import AppConfigSettings
 
 @lru_cache
 def getAppConfig() -> AppConfigSettings:
-    """ 获取项目配置 """
+    """获取项目配置"""
     # 解析命令行参数
     parseCliArgument()
     # 读取运行环境
@@ -37,8 +38,9 @@ def getAppConfig() -> AppConfigSettings:
 
 
 def parseCliArgument():
-    """ 解析命令行参数 """
+    """解析命令行参数"""
     import sys
+
     if "uvicorn" in sys.argv[0]:
         # 使用uvicorn启动时，命令行参数只能按照uvicorn的文档来，不能传自定义参数，否则报错
         parser = argparse.ArgumentParser(description="命令行参数")

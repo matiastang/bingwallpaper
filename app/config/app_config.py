@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 10:01:47
 FilePath: /bingwallpaper/app/config/app_config.py
 Description: app_config
 '''
+
 from pydantic_settings import BaseSettings
 
 

@@ -6,6 +6,7 @@ LastEditTime: 2024-04-23 16:51:32
 FilePath: /bingwallpaper/app/server/app_server.py
 Description: FastAPI单例
 '''
+
 from contextlib import asynccontextmanager
 
 from loguru import logger

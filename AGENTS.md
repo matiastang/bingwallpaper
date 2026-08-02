@@ -32,7 +32,7 @@ uv add --dev <package>    # 开发工具（不进生产镜像）
 
 ## Coding Style & Naming Conventions
 - Python: 4-space indentation, max line length 120.
-- Formatting/linting: `uv run isort .`, `uv run autopep8`, `uv run flake8` (see `.isort.cfg`, `.flake8`).
+- Formatting/linting: `uv run isort .`, `uv run ruff format .`, `uv run flake8` (see `.isort.cfg`, `.flake8`).
 - Git hooks: `uv run pre-commit install` once; run `uv run pre-commit run --all-files` before opening a PR.
   - Note: a local hook (`hooks/auto-requirements.py`) auto-regenerates `requirements.txt` from `uv.lock` via `uv export`; ensure `uv` is installed and `uv.lock` is committed.
 

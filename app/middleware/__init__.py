@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 09:33:07
 FilePath: /bingwallpaper/app/middleware/__init__.py
 Description: 中间件
 '''
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 

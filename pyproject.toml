@@ -24,7 +24,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "isort==5.13.2",
-    "autopep8==2.3.2",
     "flake8==7.1.1",
     "flake8-chart==0.1.5",
     "hacking==7.0.0",
@@ -36,6 +35,7 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "httpx>=0.28.1",
     "fakeredis>=2.37.0",
+    "ruff>=0.16.1",
 ]
 
 [tool.mypy]
@@ -48,3 +48,10 @@ warn_redundant_casts = true
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.format]
+# 保留既有引号风格，最小化从 autopep8 迁移产生的 diff
+quote-style = "preserve"

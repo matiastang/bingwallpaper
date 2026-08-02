@@ -1,4 +1,5 @@
 """time_util 单元测试。"""
+
 from unittest.mock import MagicMock
 
 import pytest

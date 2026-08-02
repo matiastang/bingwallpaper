@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies (incl. dev group)
         run: uv sync
 
-      # pre-commit 串起 isort / autopep8 / flake8 / auto-requirements / mypy
+      # pre-commit 串起 isort / flake8 / ruff format / auto-requirements / mypy
       - name: pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure
 

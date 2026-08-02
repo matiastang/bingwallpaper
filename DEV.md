@@ -31,9 +31,9 @@ BingWallpaper是一个基于FastAPI构建的高性能Bing壁纸重定向API服�
 ### 开发工具与质量控制
 | 工具 | 版本 | 用途描述 |
 |------|------|----------|
-| **pre-commit** | 4.0.1 | Git提交前代码质量检查（已 install，触发 isort/autopep8/flake8/mypy/auto-requirements） |
+| **pre-commit** | 4.0.1 | Git提交前代码质量检查（已 install，触发 isort/ruff format/flake8/mypy/auto-requirements） |
 | **isort** | 5.13.2 | Python导入语句排序 |
-| **autopep8** | 2.3.2 | 代码格式化工具 |
+| **ruff** | ≥0.16 | 代码格式化工具（替代已废弃的 autopep8） |
 | **flake8** | 7.1.1 | 代码规范检查工具 |
 | **mypy** | ≥2.3 | 静态类型检查（启用 pydantic 插件，配合 types-pytz/types-requests） |
 | **pytest** | ≥9.1 | 测试框架（配合 pytest-asyncio/httpx/fakeredis） |
@@ -437,7 +437,7 @@ class BingWallpaperImage(BaseModel):
 # 创建虚拟环境 .venv 并安装全部依赖（含开发工具），生成 uv.lock
 uv sync
 
-# 初始化 pre-commit 钩子（pre-commit 已包含在 dev 依赖中；提交时自动运行 isort / autopep8 / flake8 / mypy / auto-requirements 五个钩子）
+# 初始化 pre-commit 钩子（pre-commit 已包含在 dev 依赖中；提交时自动运行 isort / ruff format / flake8 / mypy / auto-requirements 五个钩子）
 uv run pre-commit install
 ```
 
@@ -561,7 +561,7 @@ from app.types.wallpaper_types import BingWallpaperImage
 from app.utils import redis_util
 ```
 
-**代码格式化 (autopep8):**
+**代码格式化 (ruff format):**
 - 最大行长度: 120字符
 - 使用4个空格缩进
 - 函数和类之间用两个空行分隔
@@ -628,7 +628,7 @@ class WallpaperHistoryRequest(BaseModel):
 
 3. 代码质量检查（通常由 `pre-commit` 与 `CI` 自动执行；如需手动全量检查）：
 ```bash
-uv run pre-commit run --all-files     # isort / autopep8 / flake8 / mypy
+uv run pre-commit run --all-files     # isort / ruff format / flake8 / mypy
 uv run pytest                         # 运行测试
 ```
 
@@ -824,7 +824,7 @@ uvx locust -f tests/performance/locustfile.py --host=http://localhost:8000
 
 `push` / `PR` 到 `main` 时触发：
 1. `uv sync` 安装依赖
-2. `pre-commit run --all-files`：isort / autopep8 / flake8 / **mypy 类型检查** / auto-requirements
+2. `pre-commit run --all-files`：isort / ruff format / flake8 / **mypy 类型检查** / auto-requirements
 3. `uv run pytest` 运行测试
 
 ### 镜像发布（docker.yml）

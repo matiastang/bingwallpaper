@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 09:59:49
 FilePath: /bingwallpaper/gunicorn_config.py
 Description: gunicorn配置文件
 '''
+
 import multiprocessing
 
 # 并行工作进程数, int，cpu数量*2+1 推荐进程数

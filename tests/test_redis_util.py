@@ -1,4 +1,5 @@
 """redis_util 单元测试（fakeredis）。"""
+
 import json
 
 import fakeredis.aioredis

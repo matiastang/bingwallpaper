@@ -6,11 +6,13 @@ LastEditTime: 2024-04-23 17:02:25
 FilePath: /bingwallpaper/app/utils/redis_util.py
 Description: Redis工具函数
 '''
+
 import json
 
 from loguru import logger
 
 from app.config import appSettings
+
 # 使用全局单例更方便
 # * 不用通过传递request: Request，再通过request.app.redis来获取app实例了
 # * 不用通过延迟导入from main import server来引入定义在main中的app实例了

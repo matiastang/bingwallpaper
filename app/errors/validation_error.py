@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 09:37:57
 FilePath: /bingwallpaper/app/errors/validation_error.py
 Description: 错误校验
 '''
+
 from fastapi import Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -17,7 +18,7 @@ from app.types.response.http_response import ResponseFail
 
 
 async def validationExceptionHandler(request: Request, exc: RequestValidationError):
-    """ 自定义参数验证异常错误 """
+    """自定义参数验证异常错误"""
     print('========参数验证错误（需记录日志）========')
     print(type(exc), exc.errors())
     logger.info(request)
@@ -42,7 +43,7 @@ async def validationExceptionHandler(request: Request, exc: RequestValidationErr
 
 
 def translate(fieldName: str, errType: str, limitDict: dict) -> str:
-    """ 翻译错误信息"""
+    """翻译错误信息"""
     # 先判断是否满足关键词错误
     for k, v in keyErrorChineseDict.items():
         if fieldName.find(k) != -1:

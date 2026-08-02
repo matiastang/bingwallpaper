@@ -1,4 +1,5 @@
 """路由测试（mock redis 与 Bing）。"""
+
 import json
 from unittest.mock import AsyncMock, patch
 

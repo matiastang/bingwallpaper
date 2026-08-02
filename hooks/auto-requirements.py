@@ -7,6 +7,7 @@
   1. 需要 uv 可用且存在 uv.lock
   2. 否则跳过，避免阻断 commit
 """
+
 import shutil
 import subprocess
 import sys
@@ -42,7 +43,8 @@ def main() -> int:
     try:
         result = subprocess.run(
             [
-                "uv", "export",
+                "uv",
+                "export",
                 "--frozen",
                 "--no-dev",
                 "--no-hashes",

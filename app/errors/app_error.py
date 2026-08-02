@@ -6,6 +6,7 @@ LastEditTime: 2024-04-23 18:16:17
 FilePath: /bingwallpaper/app/errors/app_error.py
 Description: app error
 '''
+
 from fastapi import status
 from fastapi.encoders import jsonable_encoder
 from fastapi.requests import Request
@@ -38,5 +39,5 @@ async def appExceptionHandler(request: Request, exc: Exception):
             'Access-Control-Max-Age': "60000",
             # 请求的缓存时间，以秒为单位。
             # Access-Control-Max-Age: 这个可选的头部指定了预检请求的结果可以被缓存多久。这可以减少不必要的重复预检请求。
-        }
+        },
     )

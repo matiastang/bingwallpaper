@@ -6,6 +6,7 @@ LastEditTime: 2024-04-23 18:16:39
 FilePath: /bingwallpaper/app/errors/http_error.py
 Description: http error
 '''
+
 from fastapi import status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse

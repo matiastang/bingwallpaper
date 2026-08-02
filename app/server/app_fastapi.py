@@ -6,6 +6,7 @@ LastEditTime: 2024-04-23 17:15:50
 FilePath: /bingwallpaper/app/server/app_fastapi.py
 Description: 扩展FastAPI
 '''
+
 from typing import Optional
 
 from fastapi import FastAPI

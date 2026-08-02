@@ -6,6 +6,7 @@ LastEditTime: 2025-01-17 12:14:03
 FilePath: /bingwallpaper/app/router/wallpaper/api.py
 Description: bing壁纸
 '''
+
 import json
 import random
 
@@ -62,7 +63,7 @@ async def get_bing_wallpaper(idx: int = 0, num: int = 1):
 
 @router.get('/last', response_model=None)
 async def get_bing_wallpaper_last() -> RedirectResponse | HttpResponse:
-    """ 获取bing的最新一张壁纸 """
+    """获取bing的最新一张壁纸"""
 
     info = await redis_util.get_cache(WALLPAPER_BING_REDIS_KEY)
     if info:
@@ -98,7 +99,7 @@ async def get_bing_wallpaper_last() -> RedirectResponse | HttpResponse:
 
 @router.get('/random/{n}', response_model=None)
 async def get_bing_wallpaper_random(n: int) -> RedirectResponse | HttpResponse:
-    """ 随机获取最近n张壁纸中的一张 """
+    """随机获取最近n张壁纸中的一张"""
 
     if n <= 0:
         return ResponseFail('参数n必须大于0', 400)

@@ -1,4 +1,5 @@
 """wallpaper_types 单元测试。"""
+
 import pytest
 from pydantic import ValidationError
 
