@@ -1,15 +1,15 @@
 [flake8]
-# 忽略 E711 错误
+# Ignore E711 errors
 ignore = E711
-# 设置最大行长度为 120 字符
+# Maximum line length
 max-line-length = 120
-# 检查所有类型的错误和警告
+# Check all error and warning types
 select = E, W, F, C
-# 在忽略列表中添加更多特定错误
-# F841 未使用的变量
+# Additional specific errors to ignore
+# F841 unused variable
 extend-ignore = F841
-# 排除以下目录或文件
-exclude = 
+# Exclude the following directories/files
+exclude =
     .venv/
     build/
     dist/
