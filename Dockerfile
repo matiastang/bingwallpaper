@@ -23,7 +23,6 @@ RUN pip install --no-cache-dir --upgrade -r /code/requirements.txt
 
 # 复制代码到工作目录（**注意** 这里使用的是.env配置文件）
 COPY ./main.py /code/main.py
-COPY ./.env /code/.env
 COPY ./app /code/app
 
 # 放开端口
