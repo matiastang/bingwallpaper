@@ -1,0 +1,63 @@
+# 构建上下文过滤清单
+# 目的：只把 docker build 真正需要的文件发给 daemon，顺带挡住密钥与缓存垃圾。
+# 说明：Docker 只看 .dockerignore，.gitignore 对它无效。
+#       当前 Dockerfile 仅 COPY requirements.txt / main.py / app，其余一律无需进上下文。
+# 注意：不含 `**/` 前缀的模式只匹配顶层；要递归匹配子目录必须用 `**/`。
+
+# --- Python 编译产物（递归，含 app/ 各子包下的 __pycache__）---
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/*.egg-info/
+.Python
+
+# --- 虚拟环境 / 类型/测试缓存（.venv 单独约 89MB，是上下文最大的浪费）---
+.venv/
+venv/
+env/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# --- 版本控制 / CI / 编辑器配置 ---
+.git/
+.gitignore
+.gitattributes
+.github/
+.vscode/
+.idea/
+.claude/
+
+# --- 开发工具配置（运行时不需要）---
+.pre-commit-config.yaml
+.flake8
+.isort.cfg
+.python-version
+pyproject.toml
+
+# --- 文档 ---
+**/*.md
+LICENSE
+
+# --- Docker 自身文件 ---
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# --- uv 锁文件 & hooks（镜像只用 requirements.txt）---
+uv.lock
+hooks/
+
+# --- 容器不使用的部署配置（容器走 uvicorn 直启，不用 gunicorn）---
+gunicorn_config.py
+
+# --- 测试 ---
+tests/
+
+# --- 日志 & 运行时数据 ---
+logs/
+**/*.log
+
+# --- 环境变量文件（含密钥，严禁进镜像；容器环境变量由 compose 注入）---
+.env
+.env.*
