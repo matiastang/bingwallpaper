@@ -60,7 +60,7 @@ async def get_bing_wallpaper(idx: int = 0, num: int = 1):
     return [BingWallpaperImage(**image) for image in images]
 
 
-@router.get('/last')
+@router.get('/last', response_model=None)
 async def get_bing_wallpaper_last() -> RedirectResponse | HttpResponse:
     """ 获取bing的最新一张壁纸 """
 
@@ -96,7 +96,7 @@ async def get_bing_wallpaper_last() -> RedirectResponse | HttpResponse:
     return ResponseFail('获取壁纸失败', 500)
 
 
-@router.get('/random/{n}')
+@router.get('/random/{n}', response_model=None)
 async def get_bing_wallpaper_random(n: int) -> RedirectResponse | HttpResponse:
     """ 随机获取最近n张壁纸中的一张 """
 
