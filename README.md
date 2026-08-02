@@ -22,6 +22,8 @@ Python 3.12.8
 
 安装 `uv`（如尚未安装）：参考 [官方文档](https://docs.astral.sh/uv/getting-started/installation/)。
 
+> 仓库已配置 `.gitattributes`：文本文件统一 `LF` 换行（`*.bat`/`*.cmd`/`*.ps1` 用 `CRLF`），跨平台协作无需关心换行符问题。
+
 ## 依赖管理（uv）
 
 创建虚拟环境（`.venv`）并安装全部依赖（含开发工具），同时生成锁文件 `uv.lock`：
@@ -35,7 +37,7 @@ $ uv add <package>          # 运行依赖
 $ uv add --dev <package>    # 开发工具（不会进入生产镜像）
 ```
 
-`requirements.txt` 由 `git` 提交钩子 `hooks/auto-requirements.py` 从 `uv.lock` 自动导出（`uv export --no-dev`），**无需手动维护**，专供 `Docker` / 生产路径使用。依赖真相来源是 `pyproject.toml` + `uv.lock`。
+`requirements.txt` 由 `git` 提交钩子 `hooks/auto-requirements.py` 从 `uv.lock` 自动导出（`uv export --frozen --no-dev --no-hashes`），**无需手动维护**，专供 `Docker` / 生产路径使用。依赖真相来源是 `pyproject.toml` + `uv.lock`。
 
 **注意** `gunicorn` 仅在类 `Unix` 环境可用（`Windows` 下不会安装），生产多进程启动时按需使用。
 
@@ -51,266 +53,96 @@ $ uv add --dev <package>    # 开发工具（不会进入生产镜像）
 * 引入`isort`整理头文件
 * 引入`flake8`、`hacking`、`flake8-chart`格式校验
 * 引入`autopep8`自动修复
-* 引入`pre-commit`实现`git hooks`的提交审核
+* 引入`mypy`静态类型检查（配合 `types-pytz`、`types-requests` 类型存根）
+* 引入`pre-commit`实现`git hooks`的提交审核（已 `pre-commit install`，提交时自动运行 isort/autopep8/flake8/mypy/auto-requirements）
 * 引入`gunicorn`优化请求并发性能
 * 引入`requests`支持请求
 
 **注意** 这个需求比较小，这里的`redis`未使用链接池。
 **注意** 部署时有些库不是必须`install`的，可以省略，如`gunicorn`。`gunicorn`只是用来多进程启动的，如果不需要则可以忽略，需要时再添加也可以。
 
+## 接口
+
+服务部署后提供以下接口（默认监听 `127.0.0.1:8000`）：
+
+| 方法 | 路径 | 说明 | 返回 |
+|------|------|------|------|
+| `GET` | `/test` | 健康检查 / 联通性测试 | `200`，JSON（`ResponseSuccess`） |
+| `GET` | `/wallpaper/bing/last` | 获取今日 Bing 壁纸 | `302`，重定向到 Bing 图片地址 |
+| `GET` | `/wallpaper/bing/random/{n}` | 从最近 `n` 张壁纸中随机返回一张 | `302`；`n` 需满足 `1 ≤ n ≤ 8`，否则 `400` |
+
+**示例：**
+```sh
+# 健康检查
+$ curl http://127.0.0.1:8000/test
+
+# 最新壁纸（-L 跟随重定向，直接下载为图片）
+$ curl -L http://127.0.0.1:8000/wallpaper/bing/last -o today.jpg
+
+# 只看重定向目标（不下载）
+$ curl -sI http://127.0.0.1:8000/wallpaper/bing/last
+# → location: https://cn.bing.com/th?id=OHR.xxx_1920x1080.jpg
+
+# 随机壁纸
+$ curl -L http://127.0.0.1:8000/wallpaper/bing/random/3 -o random.jpg
+```
+
+> `/wallpaper/bing/*` 首次请求会调用 Bing API 并缓存到 Redis（当日过期），后续请求走缓存。
+> 启动后也可访问 `http://127.0.0.1:8000/docs` 查看 FastAPI 交互式 API 文档。
+
+## 测试
+
+项目使用 `pytest` 编写测试（位于 `tests/`，覆盖路由 / redis_util / time_util / http_response / wallpaper_types / errors），用 `httpx` 做 ASGI 客户端、`fakeredis` 模拟 Redis。运行测试：
+```sh
+$ uv run pytest
+```
+
+测试、lint、类型检查会在 `CI` 中自动执行（见下文「CI/CD」）。
+
 ## 启动
 
-项目有三种启动方式：
+项目支持多种启动方式（均通过 `uv run` 在 `.venv` 中执行，无需手动激活）。
 
-* 直接使用`python`命令启动
-* 通过`uvicorn`启动
-* 使用`gunicorn`启动
-* 也配置`VSCode`的`launch.json`，可以直接`debugger`启动
+### `python` 启动
 
-### `python`启动
-
-* 默认环境(本地环境`.env`)
 ```sh
-$ python3 main.py  
-当前运行环境:  local
-2025-01-18 14:29:13.895 | INFO     | __main__:<module>:53 - app_version='v1.0.0' app_env='local' app_name='MT_BINGWALLPAPER' app_host='127.0.0.1' app_port=8000 app_debug=True redis_url='redis://:@127.0.0.1:6379' redis_key_prefix='mt:bingwallpaper:'
-INFO:     Will watch for changes in these directories: ['/Users/matias/matias/MT/MTGithub/bingwallpaper']
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process [40188] using StatReload
-当前运行环境:  local
-INFO:     Started server process [40190]
-INFO:     Waiting for application startup.
-2025-01-18 14:29:14.233 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-INFO:     Application startup complete.
+# 本地环境（读 .env）
+$ uv run python main.py
+
+# 生产环境（读 .env.prod）
+$ uv run python main.py --env=prod
 ```
 
-* 生产环境(`.env.prod`)
+启动后监听 `127.0.0.1:8000`，日志会输出 `Redis 挂载：成功` 与 `Application startup complete`。
+
+### `uvicorn` 启动
+
 ```sh
-$ python3 main.py --env=prod
-当前运行环境:  prod
-2025-01-18 14:30:24.402 | INFO     | __main__:<module>:53 - app_version='v1.0.0' app_env='prod' app_name='MT_BINGWALLPAPER' app_host='127.0.0.1' app_port=8000 app_debug=False redis_url='redis://:@127.0.0.1:6379' redis_key_prefix='mt:bingwallpaper:'
-INFO:     Will watch for changes in these directories: ['/Users/matias/matias/MT/MTGithub/bingwallpaper']
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process [40497] using StatReload
-当前运行环境:  prod
-INFO:     Started server process [40499]
-INFO:     Waiting for application startup.
-2025-01-18 14:30:24.720 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-INFO:     Application startup complete.
+# 开发热重载
+$ uv run uvicorn main:server --reload
+
+# 指定端口 / 环境文件
+$ uv run uvicorn main:server --port 8000 --env-file .env.prod
 ```
 
-**注意** 直接启动时，可确认 `python` 来自虚拟环境 `.venv`：
+### `gunicorn` 启动（Unix / 生产）
+
+> `gunicorn` 仅类 Unix 可用（Windows 不会安装）；生产多进程启动按需使用。
+
 ```sh
-$ uv run python -c "import sys; print(sys.executable)"
+# 通过参数启动（2 个 worker）
+$ uv run gunicorn -w 2 -b 127.0.0.1:8000 -k uvicorn.workers.UvicornWorker main:server
+
+# 通过配置文件启动
+$ uv run gunicorn -c gunicorn_config.py main:server
 ```
 
-### `uvicorn`启动
+- `-w`：工作进程数（通常为 CPU 核数的 2–4 倍）
+- `-b`：监听地址与端口
+- `-k uvicorn.workers.UvicornWorker`：使用 Uvicorn 工作类
+- `main:server`：应用模块与实例名
 
-* 默认环境(本地环境`.env`)
-```sh
-$ uvicorn main:server --port 8000 --env-file .env --reload
-$ uvicorn main:server --port 8000 --reload
-$ uvicorn main:server --reload
-INFO:     Will watch for changes in these directories: ['/Users/matias/matias/MT/MTGithub/bingwallpaper']
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process [41234] using StatReload
-当前运行环境:  local
-INFO:     Started server process [41236]
-INFO:     Waiting for application startup.
-2025-01-18 14:32:27.310 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-INFO:     Application startup complete.
-```
-
-* 生产环境(`.env.prod`)
-```sh
-$ uvicorn main:server --port 8000 --env-file .env.prod
-INFO:     Loading environment from '.env.prod'
-当前运行环境:  .env.prod
-INFO:     Started server process [40923]
-INFO:     Waiting for application startup.
-2025-01-18 14:31:42.432 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-```
-
-**提示** `uvicorn`还可以配置其他参数，具体查看[`uvicorn`](http://www.uvicorn.org/settings)文档。
-
-### `gunicorn`启动
-
-* 通过参数启动
-```sh
-$ gunicorn -w 2 -b 127.0.0.1:8000 -k uvicorn.workers.UvicornWorker main:server
-[2025-01-18 14:38:38 +0800] [44167] [INFO] Starting gunicorn 23.0.0
-[2025-01-18 14:38:38 +0800] [44167] [INFO] Listening at: http://127.0.0.1:8000 (44167)
-[2025-01-18 14:38:38 +0800] [44167] [INFO] Using worker: uvicorn.workers.UvicornWorker
-[2025-01-18 14:38:38 +0800] [44209] [INFO] Booting worker with pid: 44209
-[2025-01-18 14:38:38 +0800] [44210] [INFO] Booting worker with pid: 44210
-当前运行环境:  local
-当前运行环境:  local
-[2025-01-18 14:38:38 +0800] [44209] [INFO] Started server process [44209]
-[2025-01-18 14:38:38 +0800] [44210] [INFO] Started server process [44210]
-[2025-01-18 14:38:38 +0800] [44210] [INFO] Waiting for application startup.
-[2025-01-18 14:38:38 +0800] [44209] [INFO] Waiting for application startup.
-2025-01-18 14:38:38.845 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-2025-01-18 14:38:38.845 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:38:38 +0800] [44210] [INFO] Application startup complete.
-[2025-01-18 14:38:38 +0800] [44209] [INFO] Application startup complete.
-[2025-01-18 14:38:40 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:40 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:40 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:40 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:40 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:41 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:41 +0800] [44167] [INFO] Handling signal: winch
-[2025-01-18 14:38:41 +0800] [44167] [INFO] Handling signal: winch
-```
-
-- `-w 4`：指定工作进程的数量。通常，这个数字应该设置为可用`CPU`核心的`2-4`倍。调整这个数字可以优化应用的性能。
-- `-b` `127.0.0.1:8000` 服务启动在本地的`8000`端口
-- `-k` `uvicorn.workers.UvicornWorker`：指定使用`Uvicorn`的工作类。
-- `main:server`：指定应用的模块和应用实例名称。
-
-可以看出上面我们使用了两个工作进程启动服务，输出的启动日志打印了两次，说明两个工作进程都启动了。
-
-* 通过配置文件启动
-```sh
-$ gunicorn -c gunicorn_config.py main:server
-gunicorn -c gunicorn_config.py main:server
-[2025-01-18 14:35:17 +0800] [43314] [INFO] Starting gunicorn 23.0.0
-[2025-01-18 14:35:17 +0800] [43314] [INFO] Listening at: http://127.0.0.1:8000 (43314)
-[2025-01-18 14:35:17 +0800] [43314] [INFO] Using worker: uvicorn.workers.UvicornWorker
-[2025-01-18 14:35:17 +0800] [43356] [INFO] Booting worker with pid: 43356
-[2025-01-18 14:35:17 +0800] [43357] [INFO] Booting worker with pid: 43357
-[2025-01-18 14:35:17 +0800] [43358] [INFO] Booting worker with pid: 43358
-[2025-01-18 14:35:17 +0800] [43359] [INFO] Booting worker with pid: 43359
-[2025-01-18 14:35:17 +0800] [43360] [INFO] Booting worker with pid: 43360
-[2025-01-18 14:35:17 +0800] [43361] [INFO] Booting worker with pid: 43361
-[2025-01-18 14:35:17 +0800] [43362] [INFO] Booting worker with pid: 43362
-[2025-01-18 14:35:17 +0800] [43365] [INFO] Booting worker with pid: 43365
-[2025-01-18 14:35:17 +0800] [43366] [INFO] Booting worker with pid: 43366
-当前运行环境:  local
-当前运行环境:  local
-[2025-01-18 14:35:17 +0800] [43367] [INFO] Booting worker with pid: 43367
-[2025-01-18 14:35:17 +0800] [43368] [INFO] Booting worker with pid: 43368
-[2025-01-18 14:35:17 +0800] [43356] [INFO] Started server process [43356]
-[2025-01-18 14:35:17 +0800] [43356] [INFO] Waiting for application startup.
-2025-01-18 14:35:17.893 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:17 +0800] [43356] [INFO] Application startup complete.
-[2025-01-18 14:35:17 +0800] [43369] [INFO] Booting worker with pid: 43369
-[2025-01-18 14:35:17 +0800] [43357] [INFO] Started server process [43357]
-[2025-01-18 14:35:17 +0800] [43357] [INFO] Waiting for application startup.
-[2025-01-18 14:35:17 +0800] [43370] [INFO] Booting worker with pid: 43370
-2025-01-18 14:35:17.944 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:17 +0800] [43357] [INFO] Application startup complete.
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43371] [INFO] Booting worker with pid: 43371
-[2025-01-18 14:35:18 +0800] [43372] [INFO] Booting worker with pid: 43372
-[2025-01-18 14:35:18 +0800] [43373] [INFO] Booting worker with pid: 43373
-[2025-01-18 14:35:18 +0800] [43374] [INFO] Booting worker with pid: 43374
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43358] [INFO] Started server process [43358]
-[2025-01-18 14:35:18 +0800] [43358] [INFO] Waiting for application startup.
-当前运行环境:  local
-当前运行环境:  local
-2025-01-18 14:35:18.331 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43358] [INFO] Application startup complete.
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43359] [INFO] Started server process [43359]
-[2025-01-18 14:35:18 +0800] [43359] [INFO] Waiting for application startup.
-当前运行环境:  local
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43362] [INFO] Started server process [43362]
-[2025-01-18 14:35:18 +0800] [43362] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.469 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43362] [INFO] Application startup complete.
-2025-01-18 14:35:18.474 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43359] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43360] [INFO] Started server process [43360]
-[2025-01-18 14:35:18 +0800] [43360] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.512 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43360] [INFO] Application startup complete.
-当前运行环境:  local
-当前运行环境:  local
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43365] [INFO] Started server process [43365]
-[2025-01-18 14:35:18 +0800] [43365] [INFO] Waiting for application startup.
-当前运行环境:  local
-2025-01-18 14:35:18.600 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43361] [INFO] Started server process [43361]
-[2025-01-18 14:35:18 +0800] [43361] [INFO] Waiting for application startup.
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43365] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43366] [INFO] Started server process [43366]
-[2025-01-18 14:35:18 +0800] [43366] [INFO] Waiting for application startup.
-当前运行环境:  local
-2025-01-18 14:35:18.641 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43366] [INFO] Application startup complete.
-2025-01-18 14:35:18.651 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43361] [INFO] Application startup complete.
-当前运行环境:  local
-当前运行环境:  local
-[2025-01-18 14:35:18 +0800] [43367] [INFO] Started server process [43367]
-[2025-01-18 14:35:18 +0800] [43367] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.701 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43367] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43370] [INFO] Started server process [43370]
-[2025-01-18 14:35:18 +0800] [43370] [INFO] Waiting for application startup.
-[2025-01-18 14:35:18 +0800] [43368] [INFO] Started server process [43368]
-[2025-01-18 14:35:18 +0800] [43368] [INFO] Waiting for application startup.
-[2025-01-18 14:35:18 +0800] [43369] [INFO] Started server process [43369]
-[2025-01-18 14:35:18 +0800] [43369] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.721 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43370] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43372] [INFO] Started server process [43372]
-[2025-01-18 14:35:18 +0800] [43372] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.738 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-2025-01-18 14:35:18.738 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43368] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43369] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43374] [INFO] Started server process [43374]
-[2025-01-18 14:35:18 +0800] [43374] [INFO] Waiting for application startup.
-[2025-01-18 14:35:18 +0800] [43371] [INFO] Started server process [43371]
-[2025-01-18 14:35:18 +0800] [43371] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.754 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43372] [INFO] Application startup complete.
-[2025-01-18 14:35:18 +0800] [43373] [INFO] Started server process [43373]
-[2025-01-18 14:35:18 +0800] [43373] [INFO] Waiting for application startup.
-2025-01-18 14:35:18.758 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43374] [INFO] Application startup complete.
-2025-01-18 14:35:18.766 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43371] [INFO] Application startup complete.
-2025-01-18 14:35:18.769 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-[2025-01-18 14:35:18 +0800] [43373] [INFO] Application startup complete.
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-[2025-01-18 14:35:21 +0800] [43314] [INFO] Handling signal: winch
-```
-
-关闭服务，关闭信息也打印了两次：
-```sh
-$ ^C
-[2025-01-18 14:40:35 +0800] [44167] [INFO] Handling signal: int
-[2025-01-18 14:40:35 +0800] [44209] [INFO] Shutting down
-[2025-01-18 14:40:35 +0800] [44210] [INFO] Shutting down
-[2025-01-18 14:40:35 +0800] [44210] [INFO] Waiting for application shutdown.
-[2025-01-18 14:40:35 +0800] [44209] [INFO] Waiting for application shutdown.
-2025-01-18 14:40:35.613 | INFO     | app.server.app_server:lifespan:33 - Redis close
-2025-01-18 14:40:35.613 | INFO     | app.server.app_server:lifespan:33 - Redis close
-[2025-01-18 14:40:35 +0800] [44209] [INFO] Application shutdown complete.
-[2025-01-18 14:40:35 +0800] [44210] [INFO] Application shutdown complete.
-[2025-01-18 14:40:35 +0800] [44209] [INFO] Finished server process [44209]
-[2025-01-18 14:40:35 +0800] [44210] [INFO] Finished server process [44210]
-[2025-01-18 14:40:35 +0800] [44167] [ERROR] Worker (pid:44210) was sent SIGINT!
-[2025-01-18 14:40:35 +0800] [44167] [ERROR] Worker (pid:44209) was sent SIGINT!
-[2025-01-18 14:40:35 +0800] [44167] [INFO] Shutting down: Master
-```
+> 配置文件 `gunicorn_config.py` 会按 `CPU * 2 + 1` 自动设置 worker 数。
 
 ## 部署
 
@@ -332,41 +164,39 @@ $ lsof -i:8000
 使用`uvicorn`测试环境运行
 ```sh
 $ uvicorn main:server --port 8000 --env-file .env.test --reload
-INFO:     Will watch for changes in these directories: ['/var/mt-modules/bingwallpaper']
-INFO:     Loading environment from '.env.test'
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process [2639586] using StatReload
-当前运行环境:  .env.test
-INFO:     Started server process [2639588]
-INFO:     Waiting for application startup.
-2024-04-26 17:19:06.381 | INFO     | app.server.app_server:lifespan:29 - Redis 挂载（redis://:@127.0.0.1:6379）：成功
-INFO:     Application startup complete.
 ```
 
-也可以选择后台运行项目
+也可以选择后台运行
 ```sh
 $ nohup uvicorn main:server --port 8000 --env-file .env.test >>output.out 2>&1 &
-[1] 2639974
 ```
 
-查看服务
-```sh
-$ ps -ef | grep uvicorn
-root     2639974 2638464  2 17:36 pts/0    00:00:01 /root/kk-aippt/bin/python3 /root/kk-aippt/bin/uvicorn main:server --port 8000 --env-file .env.test
-root     2639992 2638464  0 17:37 pts/0    00:00:00 grep --color=auto uvicorn
-```
-
-查询服务
+查看 / 查询服务进程
 ```sh
 $ ps -ef | grep uvicorn | grep -v grep | awk '{print $2}'
-2639974
 ```
 
 ### `Docker`镜像
 
-本项目也配置了`Dockerfile`文件，可以使用下面的命令，打包`Docker`镜像。
+本项目配置了 `Dockerfile`，可本地构建镜像：
 ```sh
-$ docker build -t bingwallpaper --network=host .
+$ docker build -t bingwallpaper .
+```
+
+> 注意：`Dockerfile` 不打包 `.env`，运行时通过环境变量注入配置（如 `docker run --env-file .env ...`，或走 `docker-compose` 的 `environment:`）。
+
+## CI/CD
+
+项目通过 GitHub Actions 自动化（配置在 `.github/workflows/`）：
+
+* **`ci.yml`**：`push` / `PR` 到 `main` 时，自动跑 `pre-commit`（isort / autopep8 / flake8 / mypy）+ `pytest`。
+* **`docker.yml`**：打 `v*` 标签（如 `v1.0.4`）时，自动构建 `linux/amd64` 镜像推送到 `GHCR`，并创建对应的 `GitHub Release`。
+
+发布镜像：
+```sh
+$ git tag v1.0.4
+$ git push origin v1.0.4           # 触发：推 GHCR + 建 Release
+$ docker pull ghcr.io/<owner>/bingwallpaper:v1.0.4
 ```
 
 ## 版本说明

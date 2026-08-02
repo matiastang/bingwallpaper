@@ -31,10 +31,12 @@ BingWallpaper是一个基于FastAPI构建的高性能Bing壁纸重定向API服�
 ### 开发工具与质量控制
 | 工具 | 版本 | 用途描述 |
 |------|------|----------|
-| **pre-commit** | 4.0.1 | Git提交前代码质量检查 |
+| **pre-commit** | 4.0.1 | Git提交前代码质量检查（已 install，触发 isort/autopep8/flake8/mypy/auto-requirements） |
 | **isort** | 5.13.2 | Python导入语句排序 |
 | **autopep8** | 2.3.2 | 代码格式化工具 |
 | **flake8** | 7.1.1 | 代码规范检查工具 |
+| **mypy** | ≥2.3 | 静态类型检查（启用 pydantic 插件，配合 types-pytz/types-requests） |
+| **pytest** | ≥9.1 | 测试框架（配合 pytest-asyncio/httpx/fakeredis） |
 | **python-dotenv** | 1.0.1 | 环境变量管理 |
 
 ### 时间与时区处理
@@ -105,12 +107,27 @@ bingwallpaper/
 │       ├── redis_util.py            # Redis操作工具
 │       └── time_util.py             # 时间处理工具
 ├── hooks/                            # Git钩子脚本
-│   └── auto-requirements.py         # 自动更新依赖脚本
+│   └── auto-requirements.py         # 自动生成 requirements.txt（uv export）
+├── tests/                            # 测试套件（pytest）
+│   ├── conftest.py                  # 公共 fixture（httpx ASGI 客户端）
+│   ├── test_api.py                  # 路由测试
+│   ├── test_redis_util.py           # Redis 工具测试（fakeredis）
+│   ├── test_errors.py               # 异常处理器测试
+│   ├── test_http_response.py        # 响应模型测试
+│   ├── test_time_util.py            # 时间工具测试
+│   └── test_wallpaper_types.py      # 壁纸模型测试
+├── .github/workflows/               # GitHub Actions
+│   ├── ci.yml                       # CI：lint + 类型检查 + 测试（main 触发）
+│   └── docker.yml                   # 打 tag 推 GHCR + 建 Release
 ├── logs/                             # 日志文件目录
 ├── main.py                           # 应用入口文件
-├── requirements.txt                  # Python依赖文件
+├── pyproject.toml                    # 依赖与工具配置真相源（uv）
+├── uv.lock                          # uv 锁文件（入库）
+├── requirements.txt                  # 自动生成（勿手改，供 Docker pip install）
 ├── gunicorn_config.py               # Gunicorn生产配置
-├── Dockerfile                        # Docker容器配置
+├── Dockerfile                        # Docker容器配置（不打包 .env）
+├── docker-compose.yml               # Docker Compose 编排
+├── .gitattributes                   # 换行符规范（LF）
 ├── .env                             # 本地环境变量
 ├── .env.prod                        # 生产环境变量
 ├── .env.test                        # 测试环境变量
@@ -420,7 +437,7 @@ class BingWallpaperImage(BaseModel):
 # 创建虚拟环境 .venv 并安装全部依赖（含开发工具），生成 uv.lock
 uv sync
 
-# 初始化 pre-commit 钩子（pre-commit 已包含在 dev 依赖中）
+# 初始化 pre-commit 钩子（pre-commit 已包含在 dev 依赖中；提交时自动运行 isort / autopep8 / flake8 / mypy / auto-requirements 五个钩子）
 uv run pre-commit install
 ```
 
@@ -523,6 +540,8 @@ uvicorn main:server --host 0.0.0.0 --port 8000 --env-file .env.prod
 
 ### 编码规范
 
+> 仓库已配置 `.gitattributes`：文本文件统一 `LF` 换行（`*.bat`/`*.cmd`/`*.ps1` 用 `CRLF`），跨平台协作无需关心换行符。
+
 #### 1. Python代码规范
 
 **导入顺序 (使用isort):**
@@ -607,12 +626,10 @@ class WallpaperHistoryRequest(BaseModel):
     resolution: str = Field(default="1920x1080", description="分辨率")
 ```
 
-3. 运行代码质量检查：
+3. 代码质量检查（通常由 `pre-commit` 与 `CI` 自动执行；如需手动全量检查）：
 ```bash
-# 检查并修复代码格式
-isort .
-autopep8 --max-line-length=120 --in-place .
-flake8 --max-line-length=120 .
+uv run pre-commit run --all-files     # isort / autopep8 / flake8 / mypy
+uv run pytest                         # 运行测试
 ```
 
 #### 2. 修改缓存策略
@@ -761,131 +778,70 @@ def build_wallpaper_url(url_base: str, resolution: str = "1920x1080") -> str:
 
 ## 测试策略
 
-### 单元测试
+项目使用 `pytest` 编写自动化测试（位于 `tests/`），依赖 `pytest-asyncio`、`httpx`、`fakeredis`（均在 dev 组，不进生产镜像）。
 
-**创建测试框架：**
+### 测试组织
 
-1. 安装测试依赖：
+| 文件 | 覆盖范围 |
+|------|---------|
+| `tests/conftest.py` | 公共 fixture：`httpx.ASGITransport` + `AsyncClient` 直连 FastAPI app（不触发 lifespan、不连真实 Redis） |
+| `tests/test_api.py` | 路由：`/test`、`/wallpaper/bing/last`（缓存命中/未命中/Bing 空返回）、`/random/{n}`（参数校验/正常） |
+| `tests/test_redis_util.py` | set/get/del、过期、JSON 序列化、空值短路、key 前缀（用 `fakeredis`） |
+| `tests/test_errors.py` | HTTP 404/405/其他、全局异常 CORS 头、错误翻译 |
+| `tests/test_http_response.py` | ResponseSuccess/ResponseFail/字段默认值 |
+| `tests/test_time_util.py` | 各时区剩余秒数、未知时区抛 ValueError |
+| `tests/test_wallpaper_types.py` | 模型构造、url 校验、必填字段 |
+
+### Mock 策略
+
+- **Redis**：`test_redis_util.py` 用 `fakeredis`（`FakeRedis`）替换全局单例的 redis 连接，测真实 set/get 行为；路由测试用 `AsyncMock` patch `redis_util.get_cache`/`set_cache`，不碰真实 Redis。
+- **Bing API**：路由测试 patch `get_bing_wallpaper` 返回构造数据，避免真实外网请求。
+
+### 运行测试
+
 ```bash
-uv add --dev pytest pytest-asyncio httpx
+# 运行全部测试
+uv run pytest
+
+# 运行单个文件 / 详细输出
+uv run pytest tests/test_api.py -v
 ```
 
-2. 创建测试配置：
-```python
-# tests/conftest.py
-import pytest
-from fastapi.testclient import TestClient
-from app.server.app_server import get_app_server
+> 测试已在 `CI`（`.github/workflows/ci.yml`）中随 `pre-commit` 在 main 的 push/PR 上自动执行。
 
-@pytest.fixture
-def client():
-    app = get_app_server()
-    return TestClient(app)
+### 性能测试（可选）
 
-@pytest.fixture
-def mock_redis():
-    # Mock Redis for testing
-    pass
-```
-
-3. 编写API测试：
-```python
-# tests/test_wallpaper_api.py
-import pytest
-from unittest.mock import patch, AsyncMock
-
-class TestWallpaperAPI:
-    def test_get_last_wallpaper_success(self, client):
-        """测试获取最新壁纸成功"""
-        with patch('app.utils.redis_util.get_cache') as mock_cache:
-            mock_cache.return_value = None
-
-            with patch('app.router.wallpaper.api.get_bing_wallpaper') as mock_api:
-                mock_api.return_value = [
-                    {
-                        "url": "/test.jpg",
-                        "startdate": "20250117",
-                        # ... 其他字段
-                    }
-                ]
-
-                response = client.get("/wallpaper/bing/last")
-                assert response.status_code == 302
-                assert "bing.com" in response.headers["location"]
-
-    def test_get_random_wallpaper_invalid_param(self, client):
-        """测试随机壁纸参数验证"""
-        response = client.get("/wallpaper/bing/random/0")
-        assert response.status_code == 200
-        assert response.json()["code"] == 400
-        assert "参数n必须大于0" in response.json()["msg"]
-```
-
-### 集成测试
-
-**Redis集成测试：**
-
-```python
-# tests/test_redis_integration.py
-import pytest
-import redis.asyncio as redis
-from app.utils.redis_util import set_cache, get_cache
-
-@pytest.mark.asyncio
-class TestRedisIntegration:
-    async def test_cache_operations(self):
-        """测试Redis缓存操作"""
-        # 设置测试数据
-        test_key = "test_key"
-        test_value = "test_value"
-
-        # 测试设置缓存
-        result = await set_cache(test_key, test_value)
-        assert result is True
-
-        # 测试获取缓存
-        cached_value = await get_cache(test_key)
-        assert cached_value == test_value
-```
-
-### 性能测试
-
-**使用locust进行性能测试：**
-
-```python
-# tests/performance/locustfile.py
-from locust import HttpUser, task, between
-
-class WallpaperAPIUser(HttpUser):
-    wait_time = between(1, 3)
-
-    @task(3)
-    def get_last_wallpaper(self):
-        """测试获取最新壁纸的性能"""
-        self.client.get("/wallpaper/bing/last")
-
-    @task(1)
-    def get_random_wallpaper(self):
-        """测试获取随机壁纸的性能"""
-        import random
-        n = random.randint(1, 8)
-        self.client.get(f"/wallpaper/bing/random/{n}")
-
-    @task(1)
-    def health_check(self):
-        """健康检查"""
-        self.client.get("/test")
-```
-
-**运行性能测试：**
+如需压测，可用 `locust`（不在默认依赖中，按需运行）：
 ```bash
-# 安装locust
-uv add --dev locust
-
-# 运行测试
-cd tests/performance
-locust -f locustfile.py --host=http://localhost:8000
+uvx locust -f tests/performance/locustfile.py --host=http://localhost:8000
 ```
+
+## CI/CD
+
+项目通过 GitHub Actions 自动化（配置在 `.github/workflows/`）。
+
+### 持续集成（ci.yml）
+
+`push` / `PR` 到 `main` 时触发：
+1. `uv sync` 安装依赖
+2. `pre-commit run --all-files`：isort / autopep8 / flake8 / **mypy 类型检查** / auto-requirements
+3. `uv run pytest` 运行测试
+
+### 镜像发布（docker.yml）
+
+打 `v*` 标签（如 `v1.0.4`）时触发：
+1. 构建 `linux/amd64` 镜像
+2. 推送到 `GHCR`（`ghcr.io/<owner>/bingwallpaper:<tag>` + `latest`，用内置 `GITHUB_TOKEN` 认证）
+3. 自动创建 `GitHub Release`（含 changelog 与 `docker pull` 命令）
+
+发布流程：
+```bash
+git tag v1.0.4
+git push origin v1.0.4
+docker pull ghcr.io/<owner>/bingwallpaper:v1.0.4
+```
+
+> 首次推送后，GHCR 包默认 private，可在仓库 Packages 页面改为 public。
 
 ## 部署说明
 
@@ -950,7 +906,9 @@ daemon = False
 
 #### 2. Docker容器化部署
 
-**Dockerfile优化：**
+> 仓库自带的 `Dockerfile` 是简化版（`WORKDIR /code`、`uvicorn` 启动、**不打包 `.env`**，运行时用环境变量注入）。下面是一份可选的「生产增强」示例（非 root 用户、健康检查、gunicorn），仅供参考，并非实际使用的 Dockerfile。
+
+**Dockerfile优化（可选增强）：**
 ```dockerfile
 FROM python:3.12-slim
 
@@ -1640,8 +1598,8 @@ async def fetch_multiple_wallpapers():
 
 ---
 
-**最后更新**: 2025-01-18
-**文档版本**: v1.0.0
+**最后更新**: 2026-08-02
+**文档版本**: v1.1.0
 **适用项目版本**: v1.0.3
 
 如有任何问题，请查阅项目的[CLAUDE.md](./CLAUDE.md)文件或联系项目维护者。
