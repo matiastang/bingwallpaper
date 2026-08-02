@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-自动生成 requirements.txt（跨平台版，替代 auto-requirements.sh）。
+自动生成 requirements.txt（跨平台，基于 uv）。
+从 uv.lock 导出运行依赖（排除 dev 工具），作为 Docker/生产路径的依赖清单。
 策略：
-  1. 优先用项目下的虚拟环境 ./venv 或 ./.venv
-  2. 其次用当前已激活的虚拟环境（VIRTUAL_ENV）
-  3. 否则跳过，避免污染全局（沿用原脚本的安全行为）
+  1. 需要 uv 可用且存在 uv.lock
+  2. 否则跳过，避免阻断 commit
 """
-import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,41 +21,42 @@ for _stream in (sys.stdout, sys.stderr):
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REQUIREMENTS = PROJECT_ROOT / "requirements.txt"
-SCRIPTS_DIR = "Scripts" if os.name == "nt" else "bin"
-PYTHON_EXE = "python.exe" if os.name == "nt" else "python"
-
-
-def find_venv_python() -> str | None:
-    # 1) 项目目录下的虚拟环境（兼容 venv / .venv，以及 Windows 的 Scripts）
-    for venv_name in ("venv", ".venv"):
-        candidate = PROJECT_ROOT / venv_name / SCRIPTS_DIR / PYTHON_EXE
-        if candidate.exists():
-            return str(candidate)
-    # 2) 当前已激活的虚拟环境
-    if os.environ.get("VIRTUAL_ENV"):
-        return sys.executable
-    return None
+UV_LOCK = PROJECT_ROOT / "uv.lock"
 
 
 def main() -> int:
-    python = find_venv_python()
-    if not python:
-        print("警告: 未检测到虚拟环境，跳过 requirements.txt 更新")
-        print("请激活虚拟环境或创建 ./venv 后再运行")
-        return 0  # 非失败退出，避免阻断 commit（与原脚本一致）
+    # 需要 uv 可用 + uv.lock 存在，二者缺一则安全跳过（不阻断 commit）
+    if not shutil.which("uv"):
+        print("警告: 未检测到 uv，跳过 requirements.txt 更新")
+        print("请安装 uv (https://docs.astral.sh/uv/) 后再运行")
+        return 0
+    if not UV_LOCK.exists():
+        print("警告: 未检测到 uv.lock，跳过 requirements.txt 更新")
+        print("请先运行 `uv sync` 生成 uv.lock")
+        return 0
 
+    # 从 uv.lock 导出运行依赖
+    #   --frozen   : 用现有 lock 导出，不自动改动 lock（pre-commit 场景不污染 commit）
+    #   --no-dev   : 排除 dev 工具（requirements.txt 仅含运行依赖）
+    #   --no-hashes: 保持干净的 requirements 格式（贴近历史风格）
     try:
         result = subprocess.run(
-            [python, "-m", "pip", "freeze"],
+            [
+                "uv", "export",
+                "--frozen",
+                "--no-dev",
+                "--no-hashes",
+                f"--output-file={REQUIREMENTS}",
+            ],
             cwd=PROJECT_ROOT,
             capture_output=True,
             check=True,
         )
-        output = result.stdout.decode("utf-8", errors="replace")
-        REQUIREMENTS.write_text(output, encoding="utf-8")
-        print(f"已更新 requirements.txt（via {python}）")
+        print("已更新 requirements.txt（via uv export）")
     except subprocess.CalledProcessError as e:
         print(f"生成 requirements.txt 失败: {e}", file=sys.stderr)
+        if e.stderr:
+            print(e.stderr.decode("utf-8", errors="replace"), file=sys.stderr)
         return 1
     return 0
 

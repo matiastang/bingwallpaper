@@ -1,0 +1,32 @@
+[project]
+name = "bingwallpaper"
+version = "1.0.3"
+description = "FastAPI service that redirects to Bing daily wallpapers"
+requires-python = ">=3.12"
+
+# Runtime dependencies (used directly by the app).
+# gunicorn is Unix-only; the platform marker skips it on Windows.
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn==0.34.0",
+    "gunicorn==23.0.0; sys_platform != 'win32'",
+    "redis==5.2.1",
+    "requests==2.32.3",
+    "loguru==0.7.3",
+    "pydantic==2.10.5",
+    "pydantic-settings==2.7.1",
+    "python-dotenv==1.0.1",
+    "pytz==2024.2",
+]
+
+# Dev tools (excluded from the production image; requirements.txt is exported
+# via `uv export --no-dev`).
+[dependency-groups]
+dev = [
+    "isort==5.13.2",
+    "autopep8==2.3.2",
+    "flake8==7.1.1",
+    "flake8-chart==0.1.5",
+    "hacking==7.0.0",
+    "pre-commit==4.0.1",
+]
