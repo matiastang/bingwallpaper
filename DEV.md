@@ -452,7 +452,7 @@ APP_ENV=local
 APP_NAME=MT_BINGWALLPAPER
 APP_PORT=8000
 APP_HOST=127.0.0.1
-APP_VERSION=v1.0.3
+APP_VERSION=v0.0.5
 APP_DEBUG=true
 
 # Redis配置
@@ -467,7 +467,7 @@ APP_ENV=prod
 APP_NAME=MT_BINGWALLPAPER
 APP_PORT=8000
 APP_HOST=127.0.0.1
-APP_VERSION=v1.0.3
+APP_VERSION=v0.0.5
 APP_DEBUG=false
 
 # Redis配置
@@ -829,16 +829,16 @@ uvx locust -f tests/performance/locustfile.py --host=http://localhost:8000
 
 ### 镜像发布（docker.yml）
 
-打 `v*` 标签（如 `v1.0.4`）时触发：
+打 `v*` 标签（如 `v0.0.5`）时触发：
 1. 构建 `linux/amd64` 镜像
 2. 推送到 `GHCR`（`ghcr.io/<owner>/bingwallpaper:<tag>` + `latest`，用内置 `GITHUB_TOKEN` 认证）
 3. 自动创建 `GitHub Release`（含 changelog 与 `docker pull` 命令）
 
 发布流程：
 ```bash
-git tag v1.0.4
-git push origin v1.0.4
-docker pull ghcr.io/<owner>/bingwallpaper:v1.0.4
+git tag v0.0.5
+git push origin v0.0.5
+docker pull ghcr.io/<owner>/bingwallpaper:v0.0.5
 ```
 
 > 首次推送后，GHCR 包默认 private，可在仓库 Packages 页面改为 public。
@@ -1600,6 +1600,6 @@ async def fetch_multiple_wallpapers():
 
 **最后更新**: 2026-08-02
 **文档版本**: v1.1.0
-**适用项目版本**: v1.0.3
+**适用项目版本**: v0.0.5
 
 如有任何问题，请查阅项目的[CLAUDE.md](./CLAUDE.md)文件或联系项目维护者。

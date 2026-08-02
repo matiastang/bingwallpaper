@@ -1,6 +1,6 @@
 name: Docker Release
 
-# 打 tag（如 v1.0.4）时：构建 linux/amd64 镜像推送到 GHCR，并自动创建 GitHub Release。
+# 打 tag（如 v0.0.5）时：构建 linux/amd64 镜像推送到 GHCR，并自动创建 GitHub Release。
 # 镜像地址：ghcr.io/<owner>/<repo>:<tag>，同时更新 latest。
 on:
   push:

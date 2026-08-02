@@ -190,33 +190,39 @@ $ docker build -t bingwallpaper .
 项目通过 GitHub Actions 自动化（配置在 `.github/workflows/`）：
 
 * **`ci.yml`**：`push` / `PR` 到 `main` 时，自动跑 `pre-commit`（isort / autopep8 / flake8 / mypy）+ `pytest`。
-* **`docker.yml`**：打 `v*` 标签（如 `v1.0.4`）时，自动构建 `linux/amd64` 镜像推送到 `GHCR`，并创建对应的 `GitHub Release`。
+* **`docker.yml`**：打 `v*` 标签（如 `v0.0.5`）时，自动构建 `linux/amd64` 镜像推送到 `GHCR`，并创建对应的 `GitHub Release`。
 
 发布镜像：
 ```sh
-$ git tag v1.0.4
-$ git push origin v1.0.4           # 触发：推 GHCR + 建 Release
-$ docker pull ghcr.io/<owner>/bingwallpaper:v1.0.4
+$ git tag v0.0.5
+$ git push origin v0.0.5           # 触发：推 GHCR + 建 Release
+$ docker pull ghcr.io/<owner>/bingwallpaper:v0.0.5
 ```
 
 ## 版本说明
 
-### v1.0.3
+### v0.0.5
 
-- 更新版本号为v1.0.3
-- 新增`/random/{n}`接口，随机返回最近`n`张壁纸种的一张
+- 更新版本号为 v0.0.5。
+- 迁移依赖管理至 `uv`（`pyproject.toml` + `uv.lock`）；引入 `mypy` 类型检查与 `pytest` 测试套件。
+- 新增 `GitHub Actions`：`CI`（lint + 类型检查 + 测试）与 `Docker` 镜像发布到 `GHCR` 并自动建 `Release`。
+- 完善并精简 `README` / `DEV` 文档。
 
-### v1.0.2
+### v0.0.4
+
+- 新增`GET /allpaper/bing/random/{n}`接口，随机返回最近`n`张壁纸中的一张。
+
+### v0.0.3
 
 - 更新说明文档。
 
-### v1.0.1
+### v0.0.2
 
-- 更新说明文档，添加项目部署后的测试链接。
+- 添加项目部署后的测试链接。
 
-### v1.0.0
+### v0.0.1
 
-- 实现接口转发到微软必应最新背景图功能。
+- 实现接口转发到微软必应最新背景图功能，`GET /allpaper/bing/last`接口重定向到最新的今日微软bing壁纸。
 
 ## 参考
 
