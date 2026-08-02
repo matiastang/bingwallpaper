@@ -25,3 +25,6 @@ jobs:
       # pre-commit 串起 isort / autopep8 / flake8 / auto-requirements / mypy
       - name: pre-commit
         run: uv run pre-commit run --all-files --show-diff-on-failure
+
+      - name: pytest
+        run: uv run pytest
