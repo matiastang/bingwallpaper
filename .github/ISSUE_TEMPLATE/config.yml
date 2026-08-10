@@ -1,0 +1,7 @@
+# Issue 选择器配置
+# 关闭「打开空白 Issue」入口，引导用户走模板；如需自由提问可临时改为 true
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 项目文档（README）
+    url: https://github.com/matiastang/bingwallpaper/blob/main/README.md
+    about: 提交前请先阅读 README，了解部署方式与环境变量配置。
